@@ -1,0 +1,10 @@
+{
+  "id": "brylnd-discord",
+  "name": "brylnd-discord",
+  "version": "${version}",
+  "description": "Discord linking plugin",
+  "authors": [
+    "Sono"
+  ],
+  "main": "de.berryland.brylndDiscord.BrylndDiscord"
+}

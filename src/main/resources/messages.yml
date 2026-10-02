@@ -1,0 +1,24 @@
+discord:
+  invite: "https://discord.gg/4RvX72n2M5"
+
+  link:
+    created: "<green>Dein Link-Code ist: <white><link_code></white></green>"
+    already-linked: "<red>Du bist bereits mit Discord verknüpft.</red>"
+    invalid: "<red>Dieser Link-Code ist ungültig oder abgelaufen.</red>"
+    success: "<green>Dein Minecraft-Account wurde erfolgreich mit Discord verknüpft.</green>"
+
+  unlink:
+    not-linked: "<red>Du bist nicht mit Discord verknüpft.</red>"
+    success: "<green>Deine Discord-Verknüpfung wurde entfernt.</green>"
+
+  admin:
+    no-permission: "<red>Dafür hast du keine Berechtigung.</red>"
+    player-not-found: "<red>Der angegebene Spieler wurde nicht gefunden.</red>"
+    discord-not-found: "<red>Der angegebene Discord-Account wurde nicht gefunden.</red>"
+    already-linked: "<red>Mindestens einer der beiden Accounts ist bereits verknüpft.</red>"
+    success: "<green>Die Accounts wurden erfolgreich verknüpft.</green>"
+    lookup-not-found: "<red>Keine Verknüpfung gefunden.</red>"
+
+errors:
+  player-only: "<red>Dieser Befehl kann nur von einem Spieler ausgeführt werden.</red>"
+  internal: "<red>Ein interner Fehler ist aufgetreten.</red>"
