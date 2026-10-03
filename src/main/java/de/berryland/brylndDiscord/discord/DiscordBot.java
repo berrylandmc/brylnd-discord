@@ -3,12 +3,13 @@ package de.berryland.brylndDiscord.discord;
 import de.berryland.brylndDiscord.BrylndDiscord;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
-import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
-import net.dv8tion.jda.api.interactions.components.buttons.ButtonStyle;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
+import net.dv8tion.jda.api.components.buttons.ButtonStyle;
 import net.dv8tion.jda.api.components.container.Container;
 import net.dv8tion.jda.api.components.separator.Separator;
 import net.dv8tion.jda.api.components.textdisplay.TextDisplay;
+import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.utils.messages.MessageCreateBuilder;
 import net.dv8tion.jda.api.utils.messages.MessageCreateData;
 
@@ -17,18 +18,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import static jdk.internal.org.jline.terminal.Terminal.MouseTracking.Button;
-
 public final class DiscordBot {
 
     private static final String GUILD_ID =
-            "1540714055466229831";
+            "1555654134739370074";
 
     private static final String BOT_ID =
-            "1550545060028878938";
+            "1555989642325663846";
 
     private static final String LINK_CHANNEL_ID =
-            "1540715613343715430";
+            "1555654178100089022";
 
     private final BrylndDiscord plugin;
 
@@ -96,6 +95,7 @@ public final class DiscordBot {
             }
 
             ensureLinkMessage();
+            synchronizeLinkedUsers();
 
         } catch (IOException exception) {
 
@@ -109,7 +109,7 @@ public final class DiscordBot {
             Thread.currentThread().interrupt();
 
             plugin.getLogger().error(
-                    "Warten auf Discord war unterbrochen.",
+                    "Warten auf Discord wurde unterbrochen.",
                     exception
             );
 
@@ -120,6 +120,17 @@ public final class DiscordBot {
                     exception
             );
         }
+    }
+
+    private void synchronizeLinkedUsers() {
+        plugin.getLinkStorage()
+                .getAll()
+                .forEach(link ->
+                        plugin.getDiscordRoleGroupSynchronizer().synchronize(
+                                link.getMinecraftUuid(),
+                                link.getDiscordId()
+                        )
+                );
     }
 
     private void ensureLinkMessage() {
@@ -156,11 +167,9 @@ public final class DiscordBot {
                                     );
 
                     if (exists) {
-
                         plugin.getLogger().info(
                                 "Discord-Link-Nachricht existiert bereits."
                         );
-
                         return;
                     }
 
@@ -168,7 +177,9 @@ public final class DiscordBot {
                 });
     }
 
-    private void sendLinkMessage(TextChannel channel) {
+    private void sendLinkMessage(
+            TextChannel channel
+    ) {
 
         Container container =
                 Container.of(
@@ -194,7 +205,7 @@ public final class DiscordBot {
                                 Separator.Spacing.SMALL
                         ),
 
-                        net.dv8tion.jda.api.interactions.components.ActionRow.of(
+                        ActionRow.of(
                                 Button.of(
                                         ButtonStyle.SUCCESS,
                                         "link",
@@ -205,7 +216,9 @@ public final class DiscordBot {
 
         MessageCreateData message =
                 new MessageCreateBuilder()
-                        .addComponents(List.of(container))
+                        .addComponents(
+                                List.of(container)
+                        )
                         .useComponentsV2()
                         .build();
 

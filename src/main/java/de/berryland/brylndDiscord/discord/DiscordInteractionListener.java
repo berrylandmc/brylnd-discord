@@ -3,14 +3,13 @@ package de.berryland.brylndDiscord.discord;
 import de.berryland.brylndDiscord.BrylndDiscord;
 import de.berryland.brylndDiscord.link.LinkCodeStorage;
 import de.berryland.brylndDiscord.link.LinkStorage;
+import net.dv8tion.jda.api.components.textinput.TextInput;
+import net.dv8tion.jda.api.components.textinput.TextInputStyle;
 import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
-import net.dv8tion.jda.api.interactions.components.Modal;
-import net.dv8tion.jda.api.interactions.components.textinput.TextInput;
-import net.dv8tion.jda.api.interactions.components.textinput.TextInputStyle;
+import net.dv8tion.jda.api.modals.Modal;
 
-import java.util.Map;
 import java.util.Optional;
 
 public final class DiscordInteractionListener
@@ -36,13 +35,12 @@ public final class DiscordInteractionListener
         TextInput code =
                 TextInput.create(
                                 "code",
-                                "6-stelliger Code",
                                 TextInputStyle.SHORT
                         )
-                        .setRequired(true)
+                        .setPlaceholder("123456")
                         .setMinLength(6)
                         .setMaxLength(6)
-                        .setPlaceholder("123456")
+                        .setRequired(true)
                         .build();
 
         Modal modal =
@@ -50,7 +48,12 @@ public final class DiscordInteractionListener
                                 "link",
                                 "Minecraft verknüpfen"
                         )
-                        .addActionRow(code)
+                        .addComponents(
+                                net.dv8tion.jda.api.components.label.Label.of(
+                                        "6-stelliger Link-Code",
+                                        code
+                                )
+                        )
                         .build();
 
         event.replyModal(modal).queue();
@@ -65,10 +68,19 @@ public final class DiscordInteractionListener
             return;
         }
 
+        if (event.getValue("code") == null) {
+
+            event.reply(
+                            "❌ Bitte gib einen 6-stelligen Code ein."
+                    )
+                    .setEphemeral(true)
+                    .queue();
+
+            return;
+        }
+
         String code =
-                event.getValue("code") == null
-                        ? ""
-                        : event.getValue("code")
+                event.getValue("code")
                         .getAsString()
                         .trim();
 
@@ -150,6 +162,11 @@ public final class DiscordInteractionListener
             );
 
             codeStorage.remove(code);
+
+            plugin.getDiscordRoleGroupSynchronizer().synchronize(
+                    data.getMinecraftUuid(),
+                    discordId
+            );
 
             event.reply(
                             "✅ Dein Minecraft-Account **"

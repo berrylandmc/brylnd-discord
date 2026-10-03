@@ -11,13 +11,16 @@ import de.berryland.brylndDiscord.message.MessageManager;
 import org.slf4j.Logger;
 import de.berryland.brylndDiscord.link.LinkCodeStorage;
 import de.berryland.brylndDiscord.link.LinkStorage;
+import de.berryland.brylndDiscord.luckperms.DiscordRoleGroupSynchronizer;
 
 import java.nio.file.Path;
+
+import de.berryland.brylndDiscord.discord.DiscordBot;
 
 @Plugin(
         id = "brylnd-discord",
         name = "brylnd-discord",
-        version = BuildConstants.VERSION,
+        version = de.berryland.brylndDiscord.BuildConstants.VERSION,
         description = "Discord linking plugin",
         url = "https://berrylandmc.de",
         authors = {"Sono"}
@@ -33,6 +36,8 @@ public class BrylndDiscord {
     private final LinkStorage linkStorage;
     private final LinkCodeStorage linkCodeStorage;
 
+    private final DiscordBot discordBot;
+    private final DiscordRoleGroupSynchronizer discordRoleGroupSynchronizer;
     @Inject
     public BrylndDiscord(
             Logger logger,
@@ -49,6 +54,10 @@ public class BrylndDiscord {
         this.linkCodeStorage = new LinkCodeStorage();
 
         this.linkStorage.load();
+
+        this.discordBot = new DiscordBot(this);
+        this.discordRoleGroupSynchronizer =
+                new DiscordRoleGroupSynchronizer(this);
     }
 
     @Subscribe
@@ -73,12 +82,15 @@ public class BrylndDiscord {
                 discordCommand.create()
         );
 
+        discordBot.start();
+
         logger.info(
                 "BrylndDiscord v{} has been initialized!",
-                BuildConstants.VERSION
+                de.berryland.brylndDiscord.BuildConstants.VERSION
         );
 
         logger.info("messages.yml has been loaded.");
+        logger.info("LinkStorage has been loaded.");
         logger.info("Discord command has been registered.");
     }
 
@@ -104,5 +116,13 @@ public class BrylndDiscord {
 
     public LinkCodeStorage getLinkCodeStorage() {
         return linkCodeStorage;
+    }
+
+    public DiscordBot getDiscordBot() {
+        return discordBot;
+    }
+
+    public DiscordRoleGroupSynchronizer getDiscordRoleGroupSynchronizer() {
+        return discordRoleGroupSynchronizer;
     }
 }
