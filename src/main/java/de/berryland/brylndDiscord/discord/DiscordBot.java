@@ -21,13 +21,13 @@ import java.util.List;
 public final class DiscordBot {
 
     private static final String GUILD_ID =
-            "1555654134739370074";
+            "1540714055466229831";
 
     private static final String BOT_ID =
-            "1555989642325663846";
+            "1550545060028878938";
 
     private static final String LINK_CHANNEL_ID =
-            "1555654178100089022";
+            "1540715613343715430";
 
     private final BrylndDiscord plugin;
 
