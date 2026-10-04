@@ -7,75 +7,36 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class LinkCodeStorage {
 
-    private final Map<String, LinkCode> codes =
-            new ConcurrentHashMap<>();
+    private static final long CODE_LIFETIME_MS = 10L * 60L * 1000L;
 
-    /**
-     * Erstellt einen neuen Code.
-     */
-    public LinkCode create(
-            UUID minecraftUuid,
-            String minecraftName,
-            String code
-    ) {
+    private final Map<String, LinkCode> codes = new ConcurrentHashMap<>();
 
-        LinkCode linkCode = new LinkCode(
-                code,
-                minecraftUuid,
-                minecraftName,
-                System.currentTimeMillis()
-        );
-
+    public LinkCode create(UUID minecraftUuid, String minecraftName, String code) {
+        LinkCode linkCode = new LinkCode(code, minecraftUuid, minecraftName, System.currentTimeMillis());
         codes.put(code, linkCode);
-
         return linkCode;
     }
 
-    /**
-     * Sucht einen Code.
-     */
     public Optional<LinkCode> find(String code) {
-
         LinkCode linkCode = codes.get(code);
-
         if (linkCode == null) {
             return Optional.empty();
         }
 
-        /*
-         * Codes laufen nach 10 Minuten ab.
-         */
-        if (System.currentTimeMillis()
-                - linkCode.createdAt > 10 * 60 * 1000L) {
-
+        if (System.currentTimeMillis() - linkCode.createdAt > CODE_LIFETIME_MS) {
             codes.remove(code);
-
             return Optional.empty();
         }
 
         return Optional.of(linkCode);
     }
 
-    /**
-     * Entfernt einen Code.
-     */
     public Optional<LinkCode> remove(String code) {
-
-        return Optional.ofNullable(
-                codes.remove(code)
-        );
+        return Optional.ofNullable(codes.remove(code));
     }
 
-    /**
-     * Entfernt alle Codes eines Minecraft-Accounts.
-     */
     public void removeByMinecraft(UUID minecraftUuid) {
-
-        codes.entrySet().removeIf(entry ->
-                entry.getValue()
-                        .minecraftUuid
-                        .equals(minecraftUuid)
-        );
+        codes.entrySet().removeIf(entry -> entry.getValue().minecraftUuid.equals(minecraftUuid));
     }
 
     public static final class LinkCode {
@@ -85,12 +46,7 @@ public final class LinkCodeStorage {
         private final String minecraftName;
         private final long createdAt;
 
-        public LinkCode(
-                String code,
-                UUID minecraftUuid,
-                String minecraftName,
-                long createdAt
-        ) {
+        public LinkCode(String code, UUID minecraftUuid, String minecraftName, long createdAt) {
             this.code = code;
             this.minecraftUuid = minecraftUuid;
             this.minecraftName = minecraftName;

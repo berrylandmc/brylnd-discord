@@ -42,8 +42,6 @@ tasks {
         archiveClassifier = ""
 
         duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-
-        // Nicht benötigte JDA-Natives entfernen
         exclude("META-INF/*.SF")
         exclude("META-INF/*.DSA")
         exclude("META-INF/*.RSA")
