@@ -1,11 +1,15 @@
 package de.berryland.brylndDiscord.link;
 
 import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
+import de.berryland.brylndDiscord.database.Database;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -13,81 +17,85 @@ import java.util.UUID;
 
 public final class LinkStorage {
 
-    private final Path file;
-    private final Gson gson;
-    private final List<LinkData> links = new ArrayList<>();
+    private final Database database;
 
-    public LinkStorage(Path dataDirectory) {
-        this.file = dataDirectory.resolve("links.json");
-        this.gson = new GsonBuilder().setPrettyPrinting().create();
+    public LinkStorage(Database database) {
+        this.database = database;
     }
 
-    public synchronized void load() {
-        try {
-            Files.createDirectories(file.getParent());
+    public synchronized void migrateLegacyFile(Path file) {
+        if (Files.notExists(file) || !getAll().isEmpty()) {
+            return;
+        }
 
-            if (Files.notExists(file)) {
-                save();
+        try {
+            LinkData[] legacyLinks = new Gson().fromJson(Files.readString(file), LinkData[].class);
+            if (legacyLinks == null) {
                 return;
             }
 
-            LinkData[] loaded = gson.fromJson(Files.readString(file), LinkData[].class);
-            links.clear();
-
-            if (loaded != null) {
-                for (LinkData link : loaded) {
-                    if (link != null) {
-                        links.add(link);
-                    }
+            for (LinkData link : legacyLinks) {
+                if (link != null) {
+                    createLink(link.minecraftUuid, link.minecraftName, link.discordId, link.discordName, link.linkedAt);
                 }
             }
         } catch (IOException exception) {
-            throw new RuntimeException("links.json konnte nicht geladen werden.", exception);
-        }
-    }
-
-    public synchronized void save() {
-        try {
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, gson.toJson(links));
-        } catch (IOException exception) {
-            throw new RuntimeException("links.json konnte nicht gespeichert werden.", exception);
+            throw new IllegalStateException("links.json konnte nicht migriert werden.", exception);
         }
     }
 
     public synchronized boolean isMinecraftLinked(UUID minecraftUuid) {
-        return links.stream().anyMatch(link -> link.minecraftUuid.equals(minecraftUuid));
+        return findByMinecraft(minecraftUuid).isPresent();
     }
 
     public synchronized boolean isDiscordLinked(String discordId) {
-        return links.stream().anyMatch(link -> link.discordId.equals(discordId));
+        try (Connection connection = database.open();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT 1 FROM discord_links WHERE discord_id = ?")) {
+            statement.setString(1, discordId);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next();
+            }
+        } catch (SQLException exception) {
+            throw databaseError("Discord-Verknüpfung konnte nicht gefunden werden.", exception);
+        }
     }
 
     public synchronized Optional<LinkData> findByMinecraft(UUID minecraftUuid) {
-        return links.stream().filter(link -> link.minecraftUuid.equals(minecraftUuid)).findFirst();
+        return find("SELECT * FROM discord_links WHERE minecraft_uuid = ?", minecraftUuid.toString());
     }
 
     public synchronized Optional<LinkData> findByDiscord(String discordId) {
-        return links.stream().filter(link -> link.discordId.equals(discordId)).findFirst();
+        return find("SELECT * FROM discord_links WHERE discord_id = ?", discordId);
     }
 
     public synchronized Optional<LinkData> findByMinecraftName(String minecraftName) {
-        return links.stream().filter(link -> link.minecraftName.equalsIgnoreCase(minecraftName)).findFirst();
+        return find("SELECT * FROM discord_links WHERE LOWER(minecraft_name) = LOWER(?)", minecraftName);
     }
 
     public synchronized LinkData createLink(UUID minecraftUuid, String minecraftName, String discordId, String discordName) {
-        if (isMinecraftLinked(minecraftUuid)) {
-            throw new IllegalStateException("Minecraft-Account ist bereits verlinkt.");
+        if (isMinecraftLinked(minecraftUuid) || isDiscordLinked(discordId)) {
+            throw new IllegalStateException("Mindestens einer der Accounts ist bereits verlinkt.");
         }
 
-        if (isDiscordLinked(discordId)) {
-            throw new IllegalStateException("Discord-Account ist bereits verlinkt.");
-        }
+        return createLink(minecraftUuid, minecraftName, discordId, discordName, System.currentTimeMillis());
+    }
 
-        LinkData link = new LinkData(minecraftUuid, minecraftName, discordId, discordName, System.currentTimeMillis());
-        links.add(link);
-        save();
-        return link;
+    private LinkData createLink(UUID minecraftUuid, String minecraftName, String discordId, String discordName, long linkedAt) {
+        LinkData link = new LinkData(minecraftUuid, minecraftName, discordId, discordName, linkedAt);
+        try (Connection connection = database.open();
+             PreparedStatement statement = connection.prepareStatement(
+                     "INSERT INTO discord_links (minecraft_uuid, minecraft_name, discord_id, discord_name, linked_at) VALUES (?, ?, ?, ?, ?)")) {
+            statement.setString(1, minecraftUuid.toString());
+            statement.setString(2, minecraftName);
+            statement.setString(3, discordId);
+            statement.setString(4, discordName);
+            statement.setLong(5, link.linkedAt);
+            statement.executeUpdate();
+            return link;
+        } catch (SQLException exception) {
+            throw databaseError("Discord-Verknüpfung konnte nicht gespeichert werden.", exception);
+        }
     }
 
     public synchronized Optional<LinkData> removeByMinecraft(UUID minecraftUuid) {
@@ -96,9 +104,15 @@ public final class LinkStorage {
             return Optional.empty();
         }
 
-        links.remove(link.get());
-        save();
-        return link;
+        try (Connection connection = database.open();
+             PreparedStatement statement = connection.prepareStatement(
+                     "DELETE FROM discord_links WHERE minecraft_uuid = ?")) {
+            statement.setString(1, minecraftUuid.toString());
+            statement.executeUpdate();
+            return link;
+        } catch (SQLException exception) {
+            throw databaseError("Discord-Verknüpfung konnte nicht entfernt werden.", exception);
+        }
     }
 
     public synchronized Optional<LinkData> removeByDiscord(String discordId) {
@@ -107,22 +121,59 @@ public final class LinkStorage {
             return Optional.empty();
         }
 
-        links.remove(link.get());
-        save();
-        return link;
+        try (Connection connection = database.open();
+             PreparedStatement statement = connection.prepareStatement(
+                     "DELETE FROM discord_links WHERE discord_id = ?")) {
+            statement.setString(1, discordId);
+            statement.executeUpdate();
+            return link;
+        } catch (SQLException exception) {
+            throw databaseError("Discord-Verknüpfung konnte nicht entfernt werden.", exception);
+        }
     }
 
     public synchronized List<LinkData> getAll() {
-        return List.copyOf(links);
+        List<LinkData> result = new ArrayList<>();
+        try (Connection connection = database.open();
+             PreparedStatement statement = connection.prepareStatement("SELECT * FROM discord_links");
+             ResultSet rows = statement.executeQuery()) {
+            while (rows.next()) {
+                result.add(read(rows));
+            }
+            return List.copyOf(result);
+        } catch (SQLException exception) {
+            throw databaseError("Discord-Verknüpfungen konnten nicht geladen werden.", exception);
+        }
+    }
+
+    private Optional<LinkData> find(String sql, String value) {
+        try (Connection connection = database.open();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, value);
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next() ? Optional.of(read(rows)) : Optional.empty();
+            }
+        } catch (SQLException exception) {
+            throw databaseError("Discord-Verknüpfung konnte nicht gefunden werden.", exception);
+        }
+    }
+
+    private LinkData read(ResultSet row) throws SQLException {
+        return new LinkData(UUID.fromString(row.getString("minecraft_uuid")),
+                row.getString("minecraft_name"), row.getString("discord_id"),
+                row.getString("discord_name"), row.getLong("linked_at"));
+    }
+
+    private IllegalStateException databaseError(String message, SQLException exception) {
+        return new IllegalStateException(message, exception);
     }
 
     public static final class LinkData {
-
-        private UUID minecraftUuid;
-        private String minecraftName;
-        private String discordId;
-        private String discordName;
-        private long linkedAt;
+        private final UUID minecraftUuid;
+        private final String minecraftName;
+        private final String discordId;
+        private final String discordName;
+        private final long linkedAt;
 
         public LinkData(UUID minecraftUuid, String minecraftName, String discordId, String discordName, long linkedAt) {
             this.minecraftUuid = minecraftUuid;
@@ -132,24 +183,10 @@ public final class LinkStorage {
             this.linkedAt = linkedAt;
         }
 
-        public UUID getMinecraftUuid() {
-            return minecraftUuid;
-        }
-
-        public String getMinecraftName() {
-            return minecraftName;
-        }
-
-        public String getDiscordId() {
-            return discordId;
-        }
-
-        public String getDiscordName() {
-            return discordName;
-        }
-
-        public long getLinkedAt() {
-            return linkedAt;
-        }
+        public UUID getMinecraftUuid() { return minecraftUuid; }
+        public String getMinecraftName() { return minecraftName; }
+        public String getDiscordId() { return discordId; }
+        public String getDiscordName() { return discordName; }
+        public long getLinkedAt() { return linkedAt; }
     }
 }

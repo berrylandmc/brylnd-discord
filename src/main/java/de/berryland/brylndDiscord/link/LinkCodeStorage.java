@@ -1,42 +1,93 @@
 package de.berryland.brylndDiscord.link;
 
-import java.util.Map;
+import de.berryland.brylndDiscord.database.Database;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 public final class LinkCodeStorage {
 
     private static final long CODE_LIFETIME_MS = 10L * 60L * 1000L;
 
-    private final Map<String, LinkCode> codes = new ConcurrentHashMap<>();
+    private final Database database;
 
-    public LinkCode create(UUID minecraftUuid, String minecraftName, String code) {
+    public LinkCodeStorage(Database database) {
+        this.database = database;
+    }
+
+    public synchronized LinkCode create(UUID minecraftUuid, String minecraftName, String code) {
         LinkCode linkCode = new LinkCode(code, minecraftUuid, minecraftName, System.currentTimeMillis());
-        codes.put(code, linkCode);
-        return linkCode;
+        try (Connection connection = database.open();
+             PreparedStatement statement = connection.prepareStatement(
+                     "INSERT INTO discord_link_codes (code, minecraft_uuid, minecraft_name, created_at) VALUES (?, ?, ?, ?)")) {
+            statement.setString(1, code);
+            statement.setString(2, minecraftUuid.toString());
+            statement.setString(3, minecraftName);
+            statement.setLong(4, linkCode.createdAt);
+            statement.executeUpdate();
+            return linkCode;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Link-Code konnte nicht gespeichert werden.", exception);
+        }
     }
 
-    public Optional<LinkCode> find(String code) {
-        LinkCode linkCode = codes.get(code);
-        if (linkCode == null) {
+    public synchronized Optional<LinkCode> find(String code) {
+        try (Connection connection = database.open();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT * FROM discord_link_codes WHERE code = ?")) {
+            statement.setString(1, code);
+            try (ResultSet row = statement.executeQuery()) {
+                if (!row.next()) {
+                    return Optional.empty();
+                }
+
+                LinkCode linkCode = read(row);
+                if (System.currentTimeMillis() - linkCode.createdAt > CODE_LIFETIME_MS) {
+                    remove(code);
+                    return Optional.empty();
+                }
+                return Optional.of(linkCode);
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Link-Code konnte nicht geladen werden.", exception);
+        }
+    }
+
+    public synchronized Optional<LinkCode> remove(String code) {
+        Optional<LinkCode> linkCode = find(code);
+        if (linkCode.isEmpty()) {
             return Optional.empty();
         }
 
-        if (System.currentTimeMillis() - linkCode.createdAt > CODE_LIFETIME_MS) {
-            codes.remove(code);
-            return Optional.empty();
+        try (Connection connection = database.open();
+             PreparedStatement statement = connection.prepareStatement(
+                     "DELETE FROM discord_link_codes WHERE code = ?")) {
+            statement.setString(1, code);
+            statement.executeUpdate();
+            return linkCode;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Link-Code konnte nicht entfernt werden.", exception);
         }
-
-        return Optional.of(linkCode);
     }
 
-    public Optional<LinkCode> remove(String code) {
-        return Optional.ofNullable(codes.remove(code));
+    public synchronized void removeByMinecraft(UUID minecraftUuid) {
+        try (Connection connection = database.open();
+             PreparedStatement statement = connection.prepareStatement(
+                     "DELETE FROM discord_link_codes WHERE minecraft_uuid = ?")) {
+            statement.setString(1, minecraftUuid.toString());
+            statement.executeUpdate();
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Link-Codes konnten nicht entfernt werden.", exception);
+        }
     }
 
-    public void removeByMinecraft(UUID minecraftUuid) {
-        codes.entrySet().removeIf(entry -> entry.getValue().minecraftUuid.equals(minecraftUuid));
+    private LinkCode read(ResultSet row) throws SQLException {
+        return new LinkCode(row.getString("code"), UUID.fromString(row.getString("minecraft_uuid")),
+                row.getString("minecraft_name"), row.getLong("created_at"));
     }
 
     public static final class LinkCode {

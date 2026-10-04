@@ -7,6 +7,7 @@ import com.velocitypowered.api.plugin.Plugin;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
 import de.berryland.brylndDiscord.command.DiscordCommand;
+import de.berryland.brylndDiscord.database.Database;
 import de.berryland.brylndDiscord.discord.DiscordBot;
 import de.berryland.brylndDiscord.link.LinkCodeStorage;
 import de.berryland.brylndDiscord.link.LinkStorage;
@@ -41,9 +42,11 @@ public class BrylndDiscord {
         this.dataDirectory = dataDirectory;
         this.proxyServer = proxyServer;
         this.messageManager = new MessageManager();
-        this.linkStorage = new LinkStorage(dataDirectory);
-        this.linkCodeStorage = new LinkCodeStorage();
-        this.linkStorage.load();
+        Database database = new Database(dataDirectory);
+        database.initialize();
+        this.linkStorage = new LinkStorage(database);
+        this.linkCodeStorage = new LinkCodeStorage(database);
+        this.linkStorage.migrateLegacyFile(dataDirectory.resolve("links.json"));
         this.discordBot = new DiscordBot(this);
         this.discordRoleGroupSynchronizer = new DiscordRoleGroupSynchronizer(this);
     }
