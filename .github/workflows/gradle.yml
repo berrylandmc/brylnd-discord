@@ -1,2 +1,0 @@
-- name: Build with Gradle
-  uses: gradle/actions@v6.4.0
