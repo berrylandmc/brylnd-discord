@@ -48,13 +48,10 @@ public final class DiscordRoleGroupSynchronizer {
                 plugin.getLogger().error("Fehler beim automatischen Discord-Rollen-Sync.", exception);
             }
         }, 0, AUTO_SYNC_INTERVAL_MINUTES, TimeUnit.MINUTES);
-
-        plugin.getLogger().info("Automatischer Discord-Rollen-Sync gestartet. Intervall: {} Minute(n).", AUTO_SYNC_INTERVAL_MINUTES);
     }
 
     public void stopAutoSync() {
         scheduler.shutdownNow();
-        plugin.getLogger().info("Automatischer Discord-Rollen-Sync gestoppt.");
     }
 
     public void registerLink(UUID minecraftUuid, String discordId) {
@@ -63,7 +60,6 @@ public final class DiscordRoleGroupSynchronizer {
         }
 
         linkedAccounts.put(minecraftUuid, discordId);
-        plugin.getLogger().info("Discord-Verknüpfung für {} registriert: {}", minecraftUuid, discordId);
         synchronize(minecraftUuid, discordId);
     }
 
@@ -73,7 +69,6 @@ public final class DiscordRoleGroupSynchronizer {
         }
 
         linkedAccounts.remove(minecraftUuid);
-        plugin.getLogger().info("Discord-Verknüpfung für {} entfernt.", minecraftUuid);
     }
 
     private void syncAll() {
@@ -137,8 +132,6 @@ public final class DiscordRoleGroupSynchronizer {
         Set<String> expectedRoleIds = getExpectedDiscordRoleIds(luckPerms, user);
         Set<String> managedRoleIds = getManagedDiscordRoleIds(luckPerms);
 
-        plugin.getLogger().info("Synchronisiere Discord-Rollen für {}. Erwartete Rollen: {}", minecraftUuid, expectedRoleIds);
-
         for (String roleId : expectedRoleIds) {
             Role role = member.getGuild().getRoleById(roleId);
             if (role == null) {
@@ -153,9 +146,6 @@ public final class DiscordRoleGroupSynchronizer {
             boolean hasManageRoles = member.getGuild().getSelfMember().hasPermission(Permission.MANAGE_ROLES);
             boolean canInteract = member.getGuild().getSelfMember().canInteract(role);
 
-            plugin.getLogger().info("Versuche Discord-Rolle '{}' ({}) an {} zu vergeben. MANAGE_ROLES: {} | Bot kann Rolle bearbeiten: {}",
-                    role.getName(), role.getId(), member.getUser().getName(), hasManageRoles, canInteract);
-
             if (!hasManageRoles) {
                 plugin.getLogger().error("Discord-Bot besitzt keine MANAGE_ROLES-Berechtigung.");
                 continue;
@@ -167,7 +157,7 @@ public final class DiscordRoleGroupSynchronizer {
             }
 
             member.getGuild().addRoleToMember(member, role).queue(
-                    success -> plugin.getLogger().info("Discord-Rolle '{}' wurde {} hinzugefügt.", role.getName(), member.getUser().getName()),
+                    success -> { },
                     error -> plugin.getLogger().error("Discord-Rolle '{}' konnte {} nicht hinzugefügt werden.", role.getName(), member.getUser().getName(), error)
             );
         }
@@ -184,7 +174,7 @@ public final class DiscordRoleGroupSynchronizer {
             }
 
             member.getGuild().removeRoleFromMember(member, role).queue(
-                    success -> plugin.getLogger().info("Discord-Rolle '{}' wurde von {} entfernt.", role.getName(), member.getUser().getName()),
+                    success -> { },
                     error -> plugin.getLogger().error("Discord-Rolle '{}' konnte nicht von {} entfernt werden.", role.getName(), member.getUser().getName(), error)
             );
         }

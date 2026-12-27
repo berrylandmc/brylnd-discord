@@ -7,7 +7,7 @@ plugins {
 }
 
 group = 'de.berryland'
-version = '1.1-SNAPSHOT'
+version = '1.2.0'
 
 repositories {
     mavenCentral()
@@ -19,8 +19,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly("com.velocitypowered:velocity-api:4.2.0")
-    annotationProcessor("com.velocitypowered:velocity-api:4.2.0")
+    compileOnly("com.velocitypowered:velocity-api:4.4.1")
+    annotationProcessor("com.velocitypowered:velocity-api:4.4.1")
 
     compileOnly("net.luckperms:api:5.4")
 
@@ -35,7 +35,7 @@ dependencies {
 
 tasks {
     runVelocity {
-        velocityVersion("4.2.0")
+        velocityVersion("4.4.1")
     }
 
     shadowJar {
